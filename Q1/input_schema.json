@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Q1 China Pet Industry ARIMAX Input",
+  "type": "object",
+  "required": ["metadata", "series", "model"],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "required": ["country", "frequency"],
+      "properties": {
+        "country": {"type": "string"},
+        "frequency": {"type": "string", "enum": ["A"]}
+      }
+    },
+    "series": {
+      "type": "object",
+      "description": "Time series by variable name. Each is an array of {year, value}.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["year", "value"],
+          "properties": {
+            "year": {"type": "integer"},
+            "value": {"type": "number"}
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": ["target", "forecast_horizon"],
+      "properties": {
+        "target": {"type": "string", "enum": ["cats", "dogs", "industry_size"]},
+        "forecast_horizon": {"type": "integer", "minimum": 1, "maximum": 20},
+        "max_exogs": {"type": "integer", "minimum": 0, "maximum": 10, "default": 5}
+      }
+    }
+  }
+}

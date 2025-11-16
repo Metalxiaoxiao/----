@@ -1,0 +1,297 @@
+% APMCM Problem C - Technical Framework Paper (Draft)
+\documentclass[11pt,a4paper]{article}
+
+% Encoding and typography
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=1in}
+\usepackage{setspace}
+\onehalfspacing
+
+% Math & symbols
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{siunitx}
+
+% Figures, tables, and colors
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{float}
+
+% Code and URLs
+\usepackage{listings}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
+
+\title{APMCM Problem C: Modeling Framework and Technical Details (Draft)}
+\author{Team \#\#\#\#}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This draft paper summarizes the end-to-end modeling framework for APMCM Problem C. It is intended to help the report writer quickly understand our system design, data requirements, modeling choices, diagnostics, and how results from Q1--Q4 connect. All plots are generated in English, and all data I/O is JSON-based. Placeholders are left for figures and tables to facilitate later insertion of actual outputs.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Overview}
+We implement four interconnected modules:
+\begin{itemize}
+  \item Q1: China pet industry analysis and ARIMAX forecasting with exogenous variables (ARIMAX).
+  \item Q2: Global pet food demand forecasting via per-country aggregation with cross-sectional consumption inference; global ARIMAX as validation.
+  \item Q3: China pet food production and export forecasting using a two-equation system (OLS) and a VAR alternative, combined via ensemble.
+  \item Q4: Policy impact and strategy analysis using structural break regression and forward-looking scenario simulation.
+\end{itemize}
+All modules consume JSON inputs and produce JSON outputs plus figures. Code is implemented in Python (pandas, statsmodels, seaborn). Reproducible execution scripts and example JSONs are provided.
+
+\paragraph{Repo Layout.} Key folders: \texttt{Q1}, \texttt{Q2}, \texttt{Q3}, \texttt{Q4}, \texttt{common}, and a root runner \texttt{runAll}. See README for details.
+
+\paragraph{Reproducibility.} Python environment is specified in \texttt{requirements.txt}. To run all tasks in Windows PowerShell:
+\begin{lstlisting}[language=bash]
+python -m venv .venv
+. .venv/Scripts/Activate.ps1
+pip install -r requirements.txt
+python run_all.py
+\end{lstlisting}
+
+\section{Data Requirements and JSON I/O}
+Each task uses annual frequency (A). The time index is the integer year (\texttt{year}). Inputs follow a consistent JSON schema with arrays of objects \{\texttt{year}, \texttt{value}\}.
+
+\subsection{Q1 Input Schema (ARIMAX)}
+Target one of \texttt{cats}, \texttt{dogs}, or \texttt{industry\_size}. Exogenous candidates include \texttt{gdp\_per\_capita}, \texttt{disposable\_income\_per\_capita}, \texttt{single\_ratio}, \texttt{age65\_plus\_rate}, \texttt{urbanization\_rate}, \texttt{birth\_rate}, \texttt{pet\_household\_penetration}, \texttt{per\_pet\_annual\_spend}.
+
+\noindent\textbf{Placeholder Table:} Q1 variables and units.
+\begin{table}[H]
+  \centering
+  \caption{Q1 variables and units (to be finalized)}
+  \label{tab:q1_vars}
+  \begin{tabular}{ll}
+    \toprule
+    Variable & Unit Example \\
+    \midrule
+    cats, dogs & million pets \\
+    industry\_size & billion USD \\
+    gdp\_per\_capita & USD/person \\
+    urbanization\_rate & \% points \\
+    per\_pet\_annual\_spend & USD/pet \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Q2 Input Schema (Global Demand)}
+Per-country series for \texttt{cats}, \texttt{dogs}, \texttt{per\_pet\_consumption} or \texttt{demand}, and optionally \texttt{gdp\_per\_capita}, \texttt{urbanization\_rate}, \texttt{price\_index}, \texttt{fx\_rate}. Missing consumption values can be inferred via cross-sectional elasticity.
+
+\subsection{Q3 Input Schema (System + VAR)}
+Historical series for \texttt{production}, \texttt{exports}, \texttt{china\_pet\_total}, \texttt{global\_demand}, \texttt{manufacturing\_capacity\_index}, \texttt{exchange\_rate}, \texttt{raw\_materials\_price}. Future exogenous paths default to last-observation-carried-forward unless provided.
+
+\subsection{Q4 Input Schema (Policy Scenarios)}
+Target \texttt{exports} or \texttt{production}. Policy and industry variables include \texttt{tariff\_rate}, \texttt{nontariff\_index}, \texttt{profit\_margin}, \texttt{rnd\_ratio}, \texttt{market\_concentration}, \texttt{env\_compliance\_cost}. Structural break years are listed in \texttt{policy\_change\_points}. Scenarios specify absolute deltas from a baseline.
+
+\section{Q1: ARIMAX with Exogenous Variables}
+\subsection{Model Specification}
+Let $y_t$ denote the target (e.g., cats), and $x_t \in \mathbb{R}^K$ denote selected exogenous regressors. The ARIMAX($p,d,q$) reads
+\begin{equation}
+  \Phi(L)(1-L)^d y_t = c + \Theta(L)\,\varepsilon_t + \beta^\top x_t, \quad \varepsilon_t \sim \mathcal{N}(0,\sigma^2),
+\end{equation}
+where $\Phi(L) = 1 - \sum_{i=1}^p \phi_i L^i$ and $\Theta(L) = 1 + \sum_{j=1}^q \theta_j L^j$.
+
+\subsection{Exogenous Selection}
+We compute Pearson correlations between the target and candidate exogenous variables, select top-$k$ by absolute correlation (default $k=5$), and remove candidates that are highly collinear (pairwise $|\rho|>0.95$). The final set $\widehat{\mathcal{X}}$ enters ARIMAX.
+
+\subsection{Order Selection and Fitting}
+We grid-search $p,d,q \in \{0,1,2\}$ and choose the model with the minimum AIC. Fitting uses state-space SARIMAX (allowing non-stationarity/invertibility in estimation). Diagnostics include AIC/BIC, Ljung--Box test for residual autocorrelation, and normality checks.
+
+\subsection{Forecasting and Uncertainty}
+We forecast $H$ years ahead using provided or carried-forward exogenous values, reporting point forecasts and 80\% confidence intervals from the state-space predictive distribution.
+
+\subsection{Figures (Placeholders)}
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{Q1/figures/correlation_heatmap.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Q1 correlation heatmap.}
+  \label{fig:q1_corr_heatmap}
+\end{figure}
+
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{Q1/figures/correlation_with_target.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Q1 absolute correlation with target (barplot).}
+  \label{fig:q1_corr_bar}
+\end{figure}
+
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{Q1/figures/<target>_forecast.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Q1 historical and forecast with 80\% CI.}
+  \label{fig:q1_forecast}
+\end{figure}
+
+\section{Q2: Global Demand via Country Aggregation}
+\subsection{Demand Construction}
+For country $c$ and year $t$, demand is $D_{c,t} = (\text{Cats}_{c,t} + \text{Dogs}_{c,t}) \times C_{c,t}$, where $C_{c,t}$ is per-pet consumption. If $C_{c,t}$ is missing, we infer $\log C \approx \log\alpha + \beta \log(\text{GDPpc})$ using cross-section OLS on the latest common year across countries. The global demand is $D^{\text{global}}_t = \sum_c D_{c,t}$.
+
+\subsection{Forward Projection}
+We extrapolate components using recent CAGR (default up to last 3 years). The aggregated global forecast is the sum of country forecasts. As validation, we also fit an ARIMAX to global history with a GDPpc-weighted index as exogenous input.
+
+\subsection{Figures (Placeholders)}
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{Q2/figures/global_demand.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Q2 global demand: history and aggregated forecast.}
+  \label{fig:q2_global}
+\end{figure}
+
+\section{Q3: System of Equations and VAR}
+\subsection{System Specification (OLS)}
+We estimate the following:
+\begin{align}
+  \text{Production}_t &= \alpha_0 + \alpha_1\,\text{ChinaPets}_t + \alpha_2\,\text{CapacityIdx}_t + \alpha_3\,\text{RawPrice}_t + u_t, \\
+  \text{Exports}_t &= \gamma_0 + \gamma_1\,\text{GlobalDemand}_t + \gamma_2\,\text{FX}_t + \gamma_3\,\text{Production}_t + v_t.
+\end{align}
+Future exogenous variables default to last observation carried forward unless specified (recommended: inject Q1 and Q2 forecasts).
+
+\subsection{VAR Alternative}
+Let $Y_t = [\text{Production}_t,\ \text{Exports}_t,\ \text{GlobalDemand}_t,\ \text{ChinaPets}_t]^\top$. A VAR($p$) is
+\begin{equation}
+  Y_t = c + \sum_{i=1}^p A_i Y_{t-i} + e_t,\quad e_t \sim \mathcal{N}(0,\Sigma),
+\end{equation}
+with lag order $p$ chosen by AIC (max 2). We forecast $H$ steps ahead and extract production/export components.
+
+\subsection{Ensemble}
+If both system and VAR forecasts are available, we take their simple average component-wise as the final ensemble. Otherwise, we fall back to the system forecast.
+
+\subsection{Figures (Placeholders)}
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{Q3/figures/production.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Q3 production: history and forecast (system/VAR/ensemble).}
+  \label{fig:q3_prod}
+\end{figure}
+
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{Q3/figures/exports.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Q3 exports: history and forecast (system/VAR/ensemble).}
+  \label{fig:q3_exp}
+\end{figure}
+
+\section{Q4: Policy Breaks and Scenario Simulation}
+\subsection{Structural Break Regression}
+Let $D_{t\ge b}$ be a break dummy active after policy change year $b$. For target $y_t$ and covariates $X_t$, we estimate
+\begin{equation}
+  y_t = \beta_0 + \beta^\top X_t + \sum_{b\in\mathcal{B}}\delta_b D_{t\ge b} + \sum_{b\in\mathcal{B}} (\gamma_b^\top X_t)\, D_{t\ge b} + \varepsilon_t,
+\end{equation}
+which allows both level and slope changes post-break.
+
+\subsection{Scenario Application}
+Given a baseline path $\{y_t^{(0)}\}_{t=T+1}^{T+H}$ (typically from Q3 ensemble), a scenario specifies absolute deltas for future covariates (e.g., tariff rate +2 pp from year $t^*$). We adjust $X_t$ accordingly and compute the scenario path via the fitted regression:
+\begin{equation}
+  y_t^{\text{scen}} = y_t^{(0)} + \big( \widehat{\beta}^\top \Delta X_t + \sum_{b\in\mathcal{B}} \widehat{\gamma}_b^\top (\Delta X_t) D_{t\ge b} \big).
+\end{equation}
+
+\subsection{Figures (Placeholders)}
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{Q4/figures/scenario.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Q4 baseline vs selected policy scenario.}
+  \label{fig:q4_scenario}
+\end{figure}
+
+\section{Diagnostics and Validation}
+\subsection{Q1}
+AIC/BIC, residual Ljung--Box $p$-values, normality checks. Visual inspection of residual ACF/PACF (placeholder below).
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{figures/q1_resid_acf_pacf.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Q1 residual ACF/PACF (placeholder).}
+\end{figure}
+
+\subsection{Q2}
+Compare aggregated forecast vs global ARIMAX validation; report deviations.
+\begin{table}[H]
+  \centering
+  \caption{Q2 aggregated vs ARIMAX validation (placeholder).}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Year & Aggregate & ARIMAX & Diff & Diff(\%) \\
+    \midrule
+    ... & ... & ... & ... & ... \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Q3}
+Report OLS $R^2$ and coefficients; VAR lag order. Inspect stability of ensemble.
+\begin{table}[H]
+  \centering
+  \caption{Q3 OLS coefficients (placeholder).}
+  \begin{tabular}{lr}
+    \toprule
+    Variable & Estimate \\
+    \midrule
+    const & ... \\
+    ChinaPets & ... \\
+    CapacityIdx & ... \\
+    RawPrice & ... \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Q4}
+Report regression $R^2$, break years, significant coefficients and interactions.
+\begin{table}[H]
+  \centering
+  \caption{Q4 regression summary (placeholder).}
+  \begin{tabular}{lrr}
+    \toprule
+    Term & Estimate & p-value \\
+    \midrule
+    const & ... & ... \\
+    tariff\_rate & ... & ... \\
+    tariff\_rate\_post\_b & ... & ... \\
+    ... & ... & ... \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Integration and Data Flow}
+The dependency chain is: Q1 (China) $\rightarrow$ Q2 (global) $\rightarrow$ Q3 (production/export) $\rightarrow$ Q4 (policy scenarios). We recommend exporting Q1 cats+dogs forecasts to build Q3's future \texttt{china\_pet\_total}, and Q2 global forecast as Q3's future \texttt{global\_demand}. Q4 reads Q3 ensemble as baseline.
+
+\begin{figure}[H]\centering
+  %\includegraphics[width=0.95\linewidth]{figures/data_flow.png}
+  \fbox{\rule{0pt}{2in}\rule{0.95\linewidth}{0pt}}
+  \caption{Data flow and module integration (placeholder).}
+\end{figure}
+
+\section{Limitations and Extensions}
+\begin{itemize}
+  \item Exogenous futures default to last observation if not provided; accuracy improves with credible forward paths.
+  \item Q2 consumption inference uses a simple log-linear elasticity; richer price/income models could be considered.
+  \item VAR order is capped at 2 due to short samples; with longer histories, higher orders or Bayesian VAR may improve performance.
+  \item Scenario modeling is linearized; nonlinear effects (thresholds, interactions among policies) can be explored.
+\end{itemize}
+
+\section{Appendix}
+\subsection{JSON I/O Conventions}
+All inputs and outputs are UTF-8 JSON. Arrays of time series are lists of objects \{\texttt{year:int}, \texttt{value:number}\}. Outputs include diagnostics and forecasts per task. See each \texttt{Qx/input\_schema.json} and \texttt{Qx/example\_input.json}.
+
+\subsection{Run Commands}
+\begin{lstlisting}[language=bash]
+# run all
+python run_all.py
+
+# run individual tasks
+python Q1/main.py --input Q1/input.json --out Q1/outputs --fig Q1/figures
+python Q2/main.py --input Q2/input.json --out Q2/outputs --fig Q2/figures
+python Q3/main.py --input Q3/input.json --out Q3/outputs --fig Q3/figures
+python Q4/main.py --input Q4/input.json --out Q4/outputs --fig Q4/figures
+\end{lstlisting}
+
+\end{document}

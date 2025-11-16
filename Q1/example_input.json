@@ -1,0 +1,36 @@
+{
+  "metadata": {"country": "China", "frequency": "A"},
+  "series": {
+    "cats": [
+      {"year": 2015, "value": 25.0}, {"year": 2016, "value": 27.0}, {"year": 2017, "value": 30.5},
+      {"year": 2018, "value": 34.0}, {"year": 2019, "value": 37.5}, {"year": 2020, "value": 41.0},
+      {"year": 2021, "value": 45.0}, {"year": 2022, "value": 49.5}
+    ],
+    "dogs": [
+      {"year": 2015, "value": 35.0}, {"year": 2016, "value": 36.0}, {"year": 2017, "value": 37.0},
+      {"year": 2018, "value": 38.0}, {"year": 2019, "value": 39.0}, {"year": 2020, "value": 40.0},
+      {"year": 2021, "value": 41.0}, {"year": 2022, "value": 42.0}
+    ],
+    "gdp_per_capita": [
+      {"year": 2015, "value": 8000}, {"year": 2016, "value": 8700}, {"year": 2017, "value": 9500},
+      {"year": 2018, "value": 10200}, {"year": 2019, "value": 10800}, {"year": 2020, "value": 10500},
+      {"year": 2021, "value": 11600}, {"year": 2022, "value": 12300}
+    ],
+    "urbanization_rate": [
+      {"year": 2015, "value": 56.0}, {"year": 2016, "value": 57.4}, {"year": 2017, "value": 58.5},
+      {"year": 2018, "value": 59.6}, {"year": 2019, "value": 60.6}, {"year": 2020, "value": 61.4},
+      {"year": 2021, "value": 62.5}, {"year": 2022, "value": 63.9}
+    ],
+    "age65_plus_rate": [
+      {"year": 2015, "value": 10.5}, {"year": 2016, "value": 10.8}, {"year": 2017, "value": 11.1},
+      {"year": 2018, "value": 11.5}, {"year": 2019, "value": 12.0}, {"year": 2020, "value": 12.7},
+      {"year": 2021, "value": 13.2}, {"year": 2022, "value": 13.8}
+    ],
+    "per_pet_annual_spend": [
+      {"year": 2015, "value": 180}, {"year": 2016, "value": 195}, {"year": 2017, "value": 210},
+      {"year": 2018, "value": 225}, {"year": 2019, "value": 240}, {"year": 2020, "value": 255},
+      {"year": 2021, "value": 270}, {"year": 2022, "value": 290}
+    ]
+  },
+  "model": {"target": "cats", "forecast_horizon": 3, "max_exogs": 4}
+}

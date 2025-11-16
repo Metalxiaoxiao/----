@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Q3 China Pet Food Production & Export Input",
+  "type": "object",
+  "required": ["metadata", "series", "model"],
+  "properties": {
+    "metadata": {"type": "object", "properties": {"frequency": {"type": "string", "enum": ["A"]}}},
+    "series": {
+      "type": "object",
+      "description": "Historical time series by variable name. Arrays of {year, value}.",
+      "properties": {
+        "production": {"type": "array"},
+        "exports": {"type": "array"},
+        "china_pet_total": {"type": "array"},
+        "global_demand": {"type": "array"},
+        "manufacturing_capacity_index": {"type": "array"},
+        "exchange_rate": {"type": "array"},
+        "raw_materials_price": {"type": "array"}
+      },
+      "additionalProperties": true
+    },
+    "links": {
+      "type": "object",
+      "description": "Optional relative paths to Q1/Q2 outputs for future exogenous inputs",
+      "properties": {
+        "q1_forecast_path": {"type": "string"},
+        "q2_forecast_path": {"type": "string"}
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": ["forecast_horizon"],
+      "properties": {
+        "forecast_horizon": {"type": "integer", "minimum": 1, "maximum": 10}
+      }
+    }
+  }
+}

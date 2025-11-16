@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Q4 Policy Impact & Strategy Input",
+  "type": "object",
+  "required": ["metadata", "series", "scenarios", "model"],
+  "properties": {
+    "metadata": {"type": "object", "properties": {"frequency": {"type": "string", "enum": ["A"]}}},
+    "series": {
+      "type": "object",
+      "description": "Historical series for dependent (exports or production) and policy/industry variables.",
+      "properties": {
+        "target": {"type": "string", "enum": ["exports", "production"], "default": "exports"},
+        "exports": {"type": "array"},
+        "production": {"type": "array"},
+        "tariff_rate": {"type": "array"},
+        "nontariff_index": {"type": "array"},
+        "policy_change_points": {"type": "array", "items": {"type": "integer"}},
+        "profit_margin": {"type": "array"},
+        "rnd_ratio": {"type": "array"},
+        "market_concentration": {"type": "array"},
+        "env_compliance_cost": {"type": "array"}
+      },
+      "additionalProperties": true
+    },
+    "baseline": {
+      "type": "object",
+      "description": "Baseline forecast to apply scenarios on (usually from Q3 ensemble)",
+      "properties": {
+        "years": {"type": "array", "items": {"type": "integer"}},
+        "exports": {"type": "array", "items": {"type": "number"}},
+        "production": {"type": "array", "items": {"type": "number"}}
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "start_year"],
+        "properties": {
+          "name": {"type": "string"},
+          "start_year": {"type": "integer"},
+          "tariff_rate_delta_pp": {"type": "number"},
+          "nontariff_index_delta": {"type": "number"},
+          "profit_margin_delta_pp": {"type": "number"},
+          "rnd_ratio_delta_pp": {"type": "number"},
+          "env_compliance_cost_delta": {"type": "number"}
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "use_break": {"type": "boolean", "default": true}
+      }
+    }
+  }
+}

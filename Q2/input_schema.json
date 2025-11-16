@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Q2 Global Pet Food Demand Input",
+  "type": "object",
+  "required": ["metadata", "countries", "model"],
+  "properties": {
+    "metadata": {"type": "object", "properties": {"frequency": {"type": "string", "enum": ["A"]}}},
+    "countries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["country", "series"],
+        "properties": {
+          "country": {"type": "string"},
+          "series": {
+            "type": "object",
+            "properties": {
+              "cats": {"type": "array"},
+              "dogs": {"type": "array"},
+              "demand": {"type": "array"},
+              "per_pet_consumption": {"type": "array"},
+              "gdp_per_capita": {"type": "array"},
+              "urbanization_rate": {"type": "array"},
+              "price_index": {"type": "array"},
+              "fx_rate": {"type": "array"}
+            },
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": ["forecast_horizon"],
+      "properties": {
+        "forecast_horizon": {"type": "integer", "minimum": 1, "maximum": 20},
+        "weight_method": {"type": "string", "enum": ["gdp_per_capita", "equal"], "default": "gdp_per_capita"}
+      }
+    }
+  }
+}
